@@ -4735,10 +4735,379 @@ code{background:var(--sage);padding:1px 6px;border-radius:6px}
   .cal-day, .cal-badge, .cal-dot, .cal-event, .cal-detail-item, .cal-summary li { border-color: CanvasText }
 }
 
-
-.study-pick{display:block;margin:0 auto 12px;max-width:320px}
+.study-pick{display:block;margin:0 auto 12px;max-width:min(100%,320px)}
 .study-pick select{display:block;width:100%}
 .subj-list{list-style:none;padding:0}
-.subj-list li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:12px}
+.subj-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:12px}
+.subj-list li > *{min-width:0;overflow-wrap:anywhere}
 .subj-bar{grid-column:1/-1;height:10px;background:var(--sage);border-radius:5px;overflow:hidden}
 .subj-bar span{display:block;height:100%}
+
+/* ==========================================
+   MOBILE RESPONSIVENESS ENHANCEMENTS (#49)
+========================================== */
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.bar {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+main {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-wrap: break-word;
+}
+
+h2 {
+  font-size: clamp(1.375rem, 4.5vw, 1.75rem);
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+.card,
+.grid > * {
+  min-width: 0;
+}
+
+.b {
+  max-width: 100%;
+}
+
+/* Ensure consistent >= 44px touch targets across all controls */
+#install-app,
+.fh-clear,
+.ai-add-sub,
+.undo-toast .b.o,
+.week-result .lnk,
+.today-list button,
+.plan-task-btn {
+  min-height: 44px;
+}
+
+/* Task cards in My tasks */
+.plan-task-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+
+.plan-task-summary {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.plan-task-actions {
+  gap: 8px;
+  margin-left: auto;
+}
+
+.plan-task-btn {
+  padding: 0 14px;
+  min-width: 44px;
+}
+
+/* Today quick-add form */
+.quick-add {
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.quick-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.quick-add .b {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.today-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.today-progress-head {
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* Dialogs stay scrollable and usable on short/narrow screens */
+dialog {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+}
+
+dialog .row {
+  gap: 10px;
+}
+
+#account-dialog .lnk {
+  margin-top: 8px;
+}
+
+/* Safe-area spacing for fixed banners/toasts */
+.undo-toast {
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(calc(100vw - 24px), 460px);
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.update-banner {
+  inset: auto 12px max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+/* Larger tap area for calendar checkboxes */
+.cal-check {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+}
+
+/* Tablet & mobile navigation: single scrollable strip prevents tall sticky headers */
+@media (max-width: 760px) {
+  .bar {
+    gap: 6px 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
+  #account,
+  #install-app {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+
+  nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px;
+    padding-bottom: 2px;
+  }
+
+  nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  nav a,
+  nav .lnk {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0 12px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 520px) {
+  main {
+    padding-top: 16px;
+    padding-bottom: 56px;
+  }
+
+  .card {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+
+  .eb {
+    padding: 20px 18px;
+  }
+
+  .eb .ic {
+    font-size: 2rem;
+  }
+
+  dialog {
+    width: calc(100vw - 24px);
+    padding: 18px;
+    border-radius: 20px;
+  }
+
+  dialog .row > .b {
+    flex: 1 1 130px;
+  }
+
+  #account-dialog .lnk {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tl label {
+    padding: 14px;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .low .tl label {
+    padding: 18px 16px;
+  }
+
+  .today-list li > .row {
+    width: 100%;
+    justify-content: flex-end;
+    padding: 6px 12px 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .today-list li > .row .tag {
+    margin-left: 0;
+    margin-right: auto;
+  }
+
+  .plan-task-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .plan-task-summary {
+    flex: 1 1 auto;
+  }
+
+  .plan-task-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .task-filter-panel {
+    padding: 16px;
+  }
+
+  .task-filter-heading {
+    margin-bottom: 18px;
+  }
+
+  .task-search-wrap {
+    min-height: 50px;
+    gap: 10px;
+    padding: 0 14px;
+    margin-bottom: 22px;
+  }
+
+  .task-search-wrap > span {
+    font-size: 1.5rem;
+  }
+
+  .task-search-wrap input {
+    min-height: 46px;
+    font-size: 1rem;
+  }
+
+  .task-filter-grid {
+    row-gap: 22px !important;
+  }
+
+  .task-pill span {
+    min-height: 44px;
+  }
+
+  .task-filter-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-filter-footer .b {
+    width: 100%;
+  }
+
+  /* Fix asymmetric mobile padding on achievement cards */
+  .achievement {
+    min-height: 190px;
+    padding: 18px 112px 16px 18px;
+  }
+
+  .cal-controls,
+  .cal-view-switch,
+  .cal-nav {
+    width: 100%;
+  }
+
+  .cal-view-switch .chip,
+  .cal-nav .b {
+    flex: 1 1 auto;
+    padding: 0 10px;
+    font-size: 0.875rem;
+  }
+
+  .cal-day {
+    min-height: 52px;
+    padding: 6px 2px;
+  }
+
+  .week-days [data-week-day] {
+    padding: 14px;
+  }
+
+  .week-result .row {
+    gap: 8px;
+  }
+
+  .week-result select {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+
+  .week-result .lnk {
+    padding: 0 10px;
+  }
+
+  .undo-toast .row {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .update-banner .row {
+    width: 100%;
+  }
+
+  .update-banner .b {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .quick-add {
+    flex-wrap: wrap;
+  }
+
+  .quick-add .b {
+    width: 100%;
+  }
+}
+
+/* Compact focus timer on short mobile/landscape viewports */
+@media (max-height: 680px) {
+  .ring {
+    width: min(56vw, 220px);
+  }
+
+  .tm {
+    font-size: clamp(2.75rem, 12vw, 5rem);
+  }
+}
