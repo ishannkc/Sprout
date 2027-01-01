@@ -1,5 +1,6 @@
 import "./style.css";
 import { mountWeek } from './weekly-view.js';
+import { mountGoals } from './goals-view.js';
 import { recommendations, moveRecommendation, taskPriority, deadlineInfo } from './prioritization.js';
 import { taskDeadline, scheduleTask, removeSchedule, localDateKey, rollover, isDue, occurrenceKey, completeOccurrence, undoCompletion } from './recurrence.js';
 import { recordCompletion, studyRecommendations } from "./recommendations.js";
@@ -32,6 +33,7 @@ const KEY='sprout.v1',DEF={
   completionHistory:[],
   occurrenceHistory:[],
   focusHistory:[],
+    goalHistory:[],
   streak:0,
   subjectColors:{}
 };
@@ -855,6 +857,7 @@ $('#nav').innerHTML=(v===''||v==='onboard')?`<a href="#/design">Design notes</a>
 const draft = keep && v === 'today' && $('#nt')?.value;
 $('#main').innerHTML=V[v]();
 if (v === 'week') mountWeek($('#week'), S, day, { esc, displayDate, save: persist, say, subjectKey });
+if (v === 'insights') mountGoals($('#main'), S, day, { displayDate, save: persist, say });
 if (draft && $('#nt')) $('#nt').value = draft;
 if(v==='today')S._ls=stage();
 if(v==='focus'){
