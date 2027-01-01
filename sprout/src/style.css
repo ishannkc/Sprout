@@ -4742,3 +4742,138 @@ code{background:var(--sage);padding:1px 6px;border-radius:6px}
 .subj-list li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:12px}
 .subj-bar{grid-column:1/-1;height:10px;background:var(--sage);border-radius:5px;overflow:hidden}
 .subj-bar span{display:block;height:100%}
+
+
+/* Personalized study patterns — Issue #33 */
+
+.study-patterns {
+  margin-top: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.study-patterns h2 {
+  font-size: 1.35rem;
+  margin-bottom: 8px;
+}
+
+.study-patterns h3 {
+  font-size: 1.05rem;
+  margin: 20px 0 12px;
+}
+
+.sp-summary,
+.sp-energy-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(min(100%, 140px), 1fr)
+  );
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.sp-stat,
+.sp-energy,
+.sp-panel {
+  padding: 16px;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.sp-stat,
+.sp-energy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-stat strong,
+.sp-energy-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.sp-stat span,
+.sp-energy small {
+  font-size: 0.875rem;
+}
+
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(min(100%, 240px), 1fr)
+  );
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.sp-panel h3 {
+  margin-top: 0;
+}
+
+.sp-chart,
+.sp-predictions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sp-chart-row {
+  margin-bottom: 14px;
+}
+
+.sp-chart-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.sp-track {
+  height: 12px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.sp-fill {
+  height: 100%;
+  background: var(--btn);
+  border-radius: 6px;
+}
+
+.sp-notice {
+  padding: 12px 16px;
+  border-inline-start: 4px solid var(--leaf);
+  border-radius: 4px;
+}
+
+.sp-predictions li {
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+}
+
+.sp-predictions p {
+  margin: 6px 0;
+}
+
+.sp-disclaimer {
+  font-size: 0.875rem;
+  margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+  .sp-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sp-stat,
+  .sp-energy,
+  .sp-panel {
+    padding: 12px;
+  }
+}
