@@ -564,7 +564,7 @@ function noteField(task = {}) {
 
 function actualTimeField(task = {}) {
   return `<label class="f">Actual minutes spent (optional)
-    <input name="actualM" type="number" min="1" max="600" step="1"
+    <input name="actualM" type="text" inputmode="numeric"
       value="${task.actualM ?? ''}" placeholder="e.g. 30"
       style="width: 140px; flex-shrink: 0;">
   </label>`;
@@ -1303,8 +1303,8 @@ return `<div style="max-width:760px;margin:auto"><h1>My tasks</h1><p class="mut"
     <label>Subject (optional)<input name="s" type="text"></label>
   </div>
     <div class="row">
-    <label>Estimated minutes (5 to 180)<input name="m" type="number" min="5" max="180" value="25" style="min-width: 120px;"></label>
-    <label>Actual minutes (optional)<input name="actualM" type="number" min="1" max="600" placeholder="e.g. 30" style="min-width: 120px;"></label>
+    <label>Estimated minutes (5 to 180)<input name="m" type="text" inputmode="numeric" value="25"></label>
+    <label>Actual minutes (optional)<input name="actualM" type="text" inputmode="numeric" placeholder="e.g. 30" style="min-width: 120px;"></label>
   </div>
   ${priorityFields()}
   ${repeatFields()}
