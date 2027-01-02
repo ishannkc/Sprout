@@ -1,5 +1,6 @@
 import { occurrenceKey } from './recurrence.js';
 import { normalizeAvailability, planWeek } from './weekly-planner.js';
+import { completedWeeklyPlanKeys } from './achievements.js';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const energies = ['auto', 'low', 'okay', 'great'];
@@ -19,7 +20,7 @@ const options = (values, selected) => values.map(value =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${value[0].toUpperCase() + value.slice(1)}</option>`).join('');
 
 // Store preferences and manual intent only. Rebuild assignments from live tasks on every visit.
-export function mountWeek(root, state, today, { esc, displayDate, save, say, subjectKey }) {
+export function mountWeek(root, state, today, { esc, displayDate, save, say, subjectKey, onPlanUpdate }) {
   const saved = state.weekly;
   const generated = Array.isArray(saved?.availability);
   // Match the engine's first valid task per ID, including when restoring legacy data.
@@ -52,6 +53,9 @@ export function mountWeek(root, state, today, { esc, displayDate, save, say, sub
     planWeek({ ...state, ...settings, tasks: candidates, hist, today, pins, excluded });
   let plan = generate();
   const monday = plan.days[0].date;
+  let plannedKeys = saved?.week === monday && Array.isArray(saved.plannedKeys)
+    ? saved.plannedKeys.filter(key => typeof key === 'string')
+    : [];
   if (saved?.week === monday) {
     plan = generate(list(saved.pins).filter(pin => typeof pin?.date === 'string'), list(saved.excluded));
   }
@@ -118,10 +122,17 @@ export function mountWeek(root, state, today, { esc, displayDate, save, say, sub
 
   function update(next, message, key) {
     plan = next;
-    const weekly = { ...settings, week: monday, pins: plan.pins, excluded: plan.excluded };
+    const excluded = new Set(plan.excluded);
+    plannedKeys = [...new Set([
+      ...completedWeeklyPlanKeys(state.completionHistory, plannedKeys, new Date())
+        .filter(plannedKey => !excluded.has(plannedKey)),
+      ...plan.assignments.map(assignment => assignment.key),
+    ])];
+    const weekly = { ...settings, week: monday, pins: plan.pins, excluded: plan.excluded, plannedKeys };
     if (message || JSON.stringify(saved) !== JSON.stringify(weekly)) {
       state.weekly = weekly;
       save();
+      onPlanUpdate?.();
     }
     render();
     if (message) {

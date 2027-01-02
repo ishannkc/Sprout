@@ -306,3 +306,44 @@ it('counts the current goal after edits, additions, energy changes and deletion'
   go('today');
   expect(boxes()).toEqual([]);
 });
+
+const card = () => $('#study-recommendations').parentElement;
+
+it('personalizes the card without moving rows, then honors manual order across reload', async () => {
+  const tasks = [task(1), task(2, { s: 'Maths', t: 'Review <img> notes' }),
+    task(3, { s: 'Maths', recurrence: { frequency: 'daily' }, scheduledFor: tomorrow })];
+  const completionHistory = [20, 21, 22].map(id => ({
+    id: String(id), subject: 'Maths', at: new Date(2026, 11, id, 9).toISOString(), hour: 9,
+  }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, completionHistory, energy: 'okay' }));
+  await mount();
+  expect(boxes()).toEqual(['c1', 'c2']);
+  expect(card().textContent).toContain('Review <img> notes');
+  expect(card().querySelector('img')).toBeNull();
+  expect(state()).toMatchObject({ tasks, completionHistory });
+  expect(state().recommendationOrder).toBeUndefined();
+  $('#rec-up-2').click();
+  $('#rec-up-1').click();
+  await mount();
+  expect(card().textContent).toMatch(/Task 1.*manual order/i);
+  expect(state().recommendationOrder).toEqual(['1', '2']);
+  $('#restore-order').click();
+  expect(card().textContent).toContain('Review <img> notes');
+  $('#c2').click();
+  expect(card().textContent).not.toContain('Review <img> notes');
+  expect(card().textContent).toContain('Task 1');
+});
+
+it('keeps overflow optional after the visible goal is complete and leaves manual selection available', async () => {
+  await mount([task(1, { done: true }), task(2, { done: true }), task(3)], 'low');
+  expect(card().textContent).not.toContain('Step 3');
+  expect(card().textContent).toMatch(/show more/i);
+  expect(progress()).toEqual(['2', '2']);
+  $('#more-tasks').click();
+  expect(card().textContent).toContain('Extra tasks are optional.');
+  expect(card().textContent).not.toMatch(/show more/i);
+  $('#c3').click();
+  expect(state().tasks[2].done).toBe(true);
+  expect(card().textContent).not.toContain('Try ');
+  expect(progress()).toEqual(['2', '2']);
+});

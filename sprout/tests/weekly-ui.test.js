@@ -63,6 +63,20 @@ it('opens from navigation, validates minutes and schedules whole tasks around de
   expect(row(3).textContent).toMatch(/too long/i);
 });
 
+it('keeps completed tasks in the weekly-plan target after rebuilding assignments', async () => {
+  await mount({ energy: 'great', tasks: [task(1), task(2)] });
+  generate(60);
+  expect(state().weekly.plannedKeys.slice().sort()).toEqual(['task:1', 'task:2']);
+
+  go('today');
+  $('#c1').click();
+  expect(state().completionHistory).toHaveLength(1);
+  go('week');
+
+  expect(state().weekly.plannedKeys.slice().sort()).toEqual(['task:1', 'task:2']);
+  expect(assigned()).toHaveLength(1);
+});
+
 it('persists subject priorities and escapes user text without changing task or Today order', async () => {
   const tasks = [task(1, { notes: 'keep' }), task(2, { s: '<img>', t: '<svg>' })];
   await mount({ tasks, recommendationOrder: ['2', '1'] });
