@@ -20,15 +20,63 @@ export function getStorageError(error) {
   return 'unknown';
 }
 
+export function createMemoryStorage() {
+  const map = new Map();
+  return {
+    get length() {
+      return map.size;
+    },
+    key(index) {
+      return [...map.keys()][index] ?? null;
+    },
+    getItem(key) {
+      const k = String(key);
+      return map.has(k) ? map.get(k) : null;
+    },
+    setItem(key, value) {
+      map.set(String(key), String(value));
+    },
+    removeItem(key) {
+      map.delete(String(key));
+    },
+    clear() {
+      map.clear();
+    },
+  };
+}
+
+function isStorageLike(candidate) {
+  return Boolean(
+    candidate &&
+    typeof candidate.getItem === 'function' &&
+    typeof candidate.setItem === 'function'
+  );
+}
+
 export function getBrowserStorage() {
   try {
-    return globalThis.localStorage;
+    const candidate = globalThis.localStorage;
+    if (!isStorageLike(candidate)) return null;
+    // Probe read access so privacy-restricted browsers that throw SecurityError on getItem fail safely.
+    candidate.getItem(STORAGE_KEY);
+    return candidate;
   } catch {
     return null;
   }
 }
 
+export function resolveStorage(candidate = getBrowserStorage()) {
+  if (isStorageLike(candidate)) {
+    return { storage: candidate, fallback: false };
+  }
+  return { storage: createMemoryStorage(), fallback: true };
+}
+
 export function loadState(storage, defaults, key = STORAGE_KEY, onError = () => {}) {
+  if (!storage || typeof storage.getItem !== 'function') {
+    onError('unavailable');
+    return structuredClone(defaults);
+  }
   try {
     const restored = JSON.parse(storage.getItem(key) || '{}');
     if (!restored || typeof restored !== 'object' || Array.isArray(restored)) {
@@ -115,6 +163,10 @@ export function loadState(storage, defaults, key = STORAGE_KEY, onError = () => 
 }
 
 export function saveState(storage, state, key = STORAGE_KEY, onError = () => {}) {
+  if (!storage || typeof storage.setItem !== 'function') {
+    onError('unavailable');
+    return false;
+  }
   try {
     storage.setItem(key, JSON.stringify(state));
     return true;

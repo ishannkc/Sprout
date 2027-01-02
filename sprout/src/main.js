@@ -1,6 +1,5 @@
 import "./style.css";
 import { mountWeek } from './weekly-view.js';
- feat/24-study-goals
 import { mountGoals } from './goals-view.js';
 
 import {
@@ -28,26 +27,13 @@ import {
   taskKey,
   findDuplicateTasks
 } from "./planner.js";
- feat/estimated-vs-actual-time
-
- import {
+import {
   normalizeActualMinutes,
-    compareTaskTime,
-    formatDifference,
-    summarizeTimeUsage,
+  compareTaskTime,
+  formatDifference,
+  summarizeTimeUsage,
 } from "./time-comparison.js";
-
-
- 
-
-import { getBrowserStorage, loadState, saveState } from "./storage.js";
-
-feature/study-pattern-prediction
-
-import { getBrowserStorage, loadState, saveState } from "./storage.js";
-
-
-import { getBrowserStorage, loadState, saveState } from "./storage.js";
+import { resolveStorage, loadState, saveState } from "./storage.js";
 
 
 import { initCloudSync } from "./account.js";
@@ -88,31 +74,28 @@ const KEY='sprout.v1',DEF={
   demoMode:false,
   occurrenceHistory:[],
   focusHistory:[],
- feat/24-study-goals
-    goalHistory:[],
-
+  goalHistory:[],
   workload:{dismissed:{},snapshots:[]},
 
   streak:0,
   subjectColors:{}
 };
- feat/estimated-vs-actual-time
 
- feature/study-pattern-prediction
-
-
-
-const storage = getBrowserStorage();
-let S = loadState(storage, DEF, KEY, (reason) => {
+const showStorageWarning = (message) => {
   const error = $('#err');
-  error.textContent = reason === 'corrupt'
-    ? 'Your saved data could not be read. Default data has been loaded.'
-    : 'Browser storage is unavailable. Your plan still works for this visit.';
+  if (!error) return;
+  error.textContent = message;
   error.hidden = false;
+};
+const { storage, fallback: usingMemoryStorage } = resolveStorage();
+if (usingMemoryStorage) {
+  showStorageWarning('Browser storage is unavailable. Your progress cannot be saved after this visit, but your plan still works in memory for this session.');
+}
+let S = loadState(storage, DEF, KEY, (reason) => {
+  showStorageWarning(reason === 'corrupt'
+    ? 'Your saved data could not be read. Default data has been loaded.'
+    : 'Browser storage is unavailable. Your progress cannot be saved after this visit, but your plan still works in memory for this session.');
 });
- feature/study-pattern-prediction
-
- feat/estimated-vs-actual-time
 
 
 
@@ -251,11 +234,9 @@ function save(){
 }
 function persist() {
   saveState(storage, S, KEY, (reason) => {
-    const error = $('#err');
-    error.textContent = reason === 'quota'
+    showStorageWarning(reason === 'quota'
       ? 'Your browser storage is full. Free up some space to save your progress.'
-      : 'Browser storage is unavailable. Your plan still works for this visit.';
-    error.hidden = false;
+      : 'Browser storage is unavailable. Your progress cannot be saved after this visit, but your plan still works in memory for this session.');
   });
 
   cloud.changed();
@@ -1484,14 +1465,6 @@ const focusCard = (() => {
   </div>`;
 
 })();
- feat/estimated-vs-actual-time
-if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`;
-const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
-return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`},
-plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
-
- feature/study-pattern-prediction
-
 if (!H.length) return `
   <div class="card" style="max-width:560px;margin:auto;text-align:center">
     <div aria-hidden="true" style="font-size:3rem">📈</div>
@@ -1501,6 +1474,7 @@ if (!H.length) return `
   </div>
   ${studyPatternsSection()}
   ${subjectCard()}
+  ${timeUsageSection()}
   ${workloadSection()}
   ${achievementSection()}
   ${focusCard}`;
@@ -1511,12 +1485,7 @@ const mx = Math.max(...H.map(x => x.n), 1),
   avg = low.length
     ? Math.round(low.reduce((s, x) => s + x.n, 0) / low.length)
     : 0;
-return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>Your highest recorded daily completion count was ${best.n} tasks on ${FULL[best.d]}.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${studyPatternsSection()}${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
-plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
-
-if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`;
-const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
-return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
+return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>Your highest recorded daily completion count was ${best.n} tasks on ${FULL[best.d]}.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${studyPatternsSection()}${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`},
 plan:()=>{const ed=S._ed,ib='class="b o plan-task-btn"';
 
 
@@ -1531,10 +1500,7 @@ const hasActiveFilters =
 const subjects = [...new Set(S.tasks.map(t => t.s).filter(Boolean))].sort();
 
 const filteredTasks = filterAndSortTasks(S.tasks, taskFilters);
- feat/estimated-vs-actual-time
-const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${actualTimeField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px"><span data-summary="${i}" style="flex:1;min-width:180px">${planSummary(t)}</span><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></li>`;
-
-const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li class="plan-task-item"><span class="plan-task-summary" data-summary="${i}">${planSummary(t)}</span><div class="row plan-task-actions"><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></div></li>`;
+const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required aria-describedby="edit-error"><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${actualTimeField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li class="plan-task-item"><span class="plan-task-summary" data-summary="${i}">${planSummary(t)}</span><div class="row plan-task-actions"><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></div></li>`;
 
 return `<div style="max-width:760px;margin:auto"><h1>My tasks</h1><p class="mut" style="font-size:1.25rem">Add, edit and reorder your own tasks. Today recommends 2 tasks on Low days and 4 on Okay days. Reordering here keeps your own list separate.</p>
 <form class="card single-task" data-a="single">
@@ -1727,8 +1693,6 @@ if(v==='focus'){
 $('#nav').innerHTML=(v===''||v==='onboard')?`<a href="#/design">Design notes</a><button type="button" class="lnk" data-a="ap" aria-haspopup="dialog"><span aria-hidden="true">♿</span> Accessibility</button>`:NAVL.map(x=>`<a href="#/${x[0]}" ${x[0]===v?'aria-current="page"':''} class="${x[0]==='insights'||x[0]==='design'?'ne':''}">${x[1]}</a>`).join('')+`<button type="button" class="lnk" data-a="ap" aria-haspopup="dialog"><span aria-hidden="true">♿</span> Accessibility</button>`;
 const draft = keep && v === 'today' && $('#nt')?.value;
 $('#main').innerHTML=V[v]();
- feat/24-study-goals
-if (v === 'week') mountWeek($('#week'), S, day, { esc, displayDate, save: persist, say, subjectKey });
 if (v === 'insights') mountGoals($('#main'), S, day, { displayDate, save: persist, say });
 
 if (v === 'week') mountWeek($('#week'), S, day, {
@@ -1919,14 +1883,6 @@ else if(a==='fresh'){
   save();
   location.hash='#/onboard';
 }
- feat/estimated-vs-actual-time
-
-
- feature/study-pattern-prediction
-
-
-
-
 else if (a === 'undo-tog') {
   if (!pendingUndo) return;
   const { taskId, occurrenceKey: occKey } = pendingUndo;
