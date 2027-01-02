@@ -24,6 +24,10 @@ import {
   taskKey,
   findDuplicateTasks
 } from "./planner.js";
+feature/study-pattern-prediction
+
+import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
 
 import { getBrowserStorage, loadState, saveState } from "./storage.js";
 
@@ -69,6 +73,8 @@ const KEY='sprout.v1',DEF={
   streak:0,
   subjectColors:{}
 };
+ feature/study-pattern-prediction
+
 
 const storage = getBrowserStorage();
 let S = loadState(storage, DEF, KEY, (reason) => {
@@ -78,6 +84,8 @@ let S = loadState(storage, DEF, KEY, (reason) => {
     : 'Browser storage is unavailable. Your plan still works for this visit.';
   error.hidden = false;
 });
+ feature/study-pattern-prediction
+
 
 S.earnedBadges = normalizeEarnedBadges(S.earnedBadges);
 S.workload = normalizeWorkloadState(S.workload);
@@ -1355,10 +1363,10 @@ const suggestions = studyRecommendations(plan.rows.map(row => row.task), S.compl
   visible: plan.rows.slice(0, a.length), manual: Boolean(plan.order), energy: e, expanded, now: new Date(),
 });
 const list=a.length?todayList(plan,a.length):`<div class="card" style="text-align:center"><div aria-hidden="true" style="font-size:3rem">🪴</div><h2>Nothing planned yet</h2><p class="mut">Add your first task, or load sample tasks to explore.</p><a class="b" href="#/plan">Add my tasks</a> <button class="b o" data-a="demo">Load demo tasks</button></div>`;
-return `<div class="${e==='low'?'low':''}"><div class="row" style="justify-content:space-between"><div><h1>${S.name?'Hi '+esc(S.name)+'. ':''}${E.t==='Low'?'A gentle day':E.t==='Okay'?'A steady day':'A big day'}</h1><p class="mut" style="font-size:1.25rem">${E.msg}</p></div><a class="b o" href="#/checkin">Change energy</a></div>
-<div class="grid g2" style="margin-top:16px"><div><div class="row" style="margin-bottom:12px;justify-content:space-between"><h2 style="margin:0;font-size:1.25rem">${e==='low'?'Your tiny steps':'Today’s tasks'}</h2><span aria-hidden="true" class="mut">${dn} of ${a.length} done</span></div><div class="prog" role="progressbar" aria-label="Tasks done" aria-valuemin="0" aria-valuemax="${a.length}" aria-valuenow="${dn}" style="margin-bottom:20px"><i style="width:${a.length?dn/a.length*100:0}%"></i></div>${list}
+return `<div class="${e==='low'?'low':''}"><div class="row today-head" style="justify-content:space-between"><div><h1>${S.name?'Hi '+esc(S.name)+'. ':''}${E.t==='Low'?'A gentle day':E.t==='Okay'?'A steady day':'A big day'}</h1><p class="mut" style="font-size:1.25rem">${E.msg}</p></div><a class="b o" href="#/checkin">Change energy</a></div>
+<div class="grid g2" style="margin-top:16px"><div><div class="row today-progress-head" style="margin-bottom:12px;justify-content:space-between"><h2 style="margin:0;font-size:1.25rem">${e==='low'?'Your tiny steps':'Today’s tasks'}</h2><span aria-hidden="true" class="mut">${dn} of ${a.length} done</span></div><div class="prog" role="progressbar" aria-label="Tasks done" aria-valuemin="0" aria-valuemax="${a.length}" aria-valuenow="${dn}" style="margin-bottom:20px"><i style="width:${a.length?dn/a.length*100:0}%"></i></div>${list}
 ${a.length&&dn===a.length?'<div class="card" style="margin-top:20px"><h3>Today’s goal complete 🌸</h3><p class="mut" style="margin:0">Your plant is in full bloom. Rest well.</p></div>':''}
-<p style="margin-top:16px"><a href="#/plan">Manage, edit or reorder my tasks</a></p>${e!=='low'?`<form data-a="add" class="row" style="margin-top:20px;flex-wrap:nowrap"><label class="sr" for="nt">Add a task</label><input id="nt" type="text" placeholder="Add a task…" aria-describedby="nt-error"><button class="b o" type="submit">Add</button></form><p id="nt-error" class="field-err" role="alert"></p>`:''}</div>
+<p style="margin-top:16px"><a href="#/plan">Manage, edit or reorder my tasks</a></p>${e!=='low'?`<form data-a="add" class="row quick-add" style="margin-top:20px"><label class="sr" for="nt">Add a task</label><input id="nt" type="text" placeholder="Add a task…" aria-describedby="nt-error"><button class="b o" type="submit">Add</button></form><p id="nt-error" class="field-err" role="alert"></p>`:''}</div>
 <aside class="grid" style="align-content:start">${workloadSection({ compact: true })}<section class="card ne" aria-labelledby="study-recommendations"><h2 id="study-recommendations" style="font-size:1.25rem">Your study recommendations</h2><ul>${suggestions.map(message=>`<li>${esc(message)}</li>`).join('')}</ul><p class="mut" style="font-size:.875rem">Based on your recorded activity, not measured focus time.</p></section><div class="card pl"><h2 style="font-size:1.25rem">Your plant</h2><div id="pl">${plant(st,rm()?'':(S._ls!==st?'pop':''))}</div><p style="margin:0"><b>${SN[st]}</b> <span class="mut">· stage ${st+1} of 5</span></p></div>
 
 
@@ -1401,6 +1409,7 @@ const focusCard = (() => {
   </div>`;
 
 })();
+ feature/study-pattern-prediction
 
 if (!H.length) return `
   <div class="card" style="max-width:560px;margin:auto;text-align:center">
@@ -1423,6 +1432,12 @@ const mx = Math.max(...H.map(x => x.n), 1),
     : 0;
 return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>Your highest recorded daily completion count was ${best.n} tasks on ${FULL[best.d]}.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${studyPatternsSection()}${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
 plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
+
+if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`;
+const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
+return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
+plan:()=>{const ed=S._ed,ib='class="b o plan-task-btn"';
+
 const hasActiveFilters =
   taskFilters.search.trim() !== '' ||
   taskFilters.subject !== 'all' ||
@@ -1434,7 +1449,7 @@ const hasActiveFilters =
 const subjects = [...new Set(S.tasks.map(t => t.s).filter(Boolean))].sort();
 
 const filteredTasks = filterAndSortTasks(S.tasks, taskFilters);
-const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px"><span data-summary="${i}" style="flex:1;min-width:180px">${planSummary(t)}</span><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></li>`;
+const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li class="plan-task-item"><span class="plan-task-summary" data-summary="${i}">${planSummary(t)}</span><div class="row plan-task-actions"><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></div></li>`;
 return `<div style="max-width:760px;margin:auto"><h1>My tasks</h1><p class="mut" style="font-size:1.25rem">Add, edit and reorder your own tasks. Today recommends 2 tasks on Low days and 4 on Okay days. Reordering here keeps your own list separate.</p>
 <form class="card single-task" data-a="single">
   <h2>Add a task</h2>
@@ -1591,7 +1606,7 @@ ${completionLog()}
   <div id="backup-feedback" style="margin-top:12px"></div>
 </section>
 <div class="row" style="margin-top:24px"><a class="b o" href="#/onboard">Edit my name, subjects and study time</a><a class="b" href="#/checkin">Back to my day</a></div></div>`},
-design:()=>`<div style="max-width:760px;margin:auto"><h1>Design decisions</h1><h2>The problem</h2><p>Students abandon planners because long lists feel like accusations on low-energy days. Guilt leads to avoidance, avoidance leads to quitting.</p><h2>Personas</h2><div class="grid"><div class="card"><h3>Meera, 19, first-year engineering</h3><p class="mut" style="margin:0">Juggles six subjects and variable sleep. Needs permission to do less on bad days without feeling behind.</p></div><div class("card"><h3>Sam, 21, dyslexia, final-year</h3><p class("mut" style("margin:0">Dense screens tire him. Needs adjustable type, spacing and a way to hide clutter.</p></div></div><h2 style("margin-top:32px">Why each choice</h2><ul><li><b>Energy check-in first:</b> the plan follows the person, not the reverse.</li><li><b>Max two tiny steps on Low days:</b> lowers the barrier to starting; whitespace and soft surfaces lower visual load.</li><li><b>A plant, not a score:</b> growth feedback rewards progress without punishing missed days.</li><li><b>Accessibility panel on every page:</b> settings persist and include dyslexia mode, text size, high contrast, reduced motion and calm mode.</li><li><b>Never colour alone:</b> chips show ✓, done tasks show “Done ✓”, chart bars carry letters and patterns.</li><li><b>Your tasks, your words:</b> add many tasks at once, edit any detail and reorder; the top of the list is what appears on Low days.</li><li><b>Focus mode:</b> one number, big and readable; a break button removes the guilt of stopping.</li></ul></div>`
+design:()=>`<div style="max-width:760px;margin:auto"><h1>Design decisions</h1><h2>The problem</h2><p>Students abandon planners because long lists feel like accusations on low-energy days. Guilt leads to avoidance, avoidance leads to quitting.</p><h2>Personas</h2><div class="grid"><div class="card"><h3>Meera, 19, first-year engineering</h3><p class="mut" style="margin:0">Juggles six subjects and variable sleep. Needs permission to do less on bad days without feeling behind.</p></div><div class="card"><h3>Sam, 21, dyslexia, final-year</h3><p class="mut" style="margin:0">Dense screens tire him. Needs adjustable type, spacing and a way to hide clutter.</p></div></div><h2 style="margin-top:32px">Why each choice</h2><ul><li><b>Energy check-in first:</b> the plan follows the person, not the reverse.</li><li><b>Max two tiny steps on Low days:</b> lowers the barrier to starting; whitespace and soft surfaces lower visual load.</li><li><b>A plant, not a score:</b> growth feedback rewards progress without punishing missed days.</li><li><b>Accessibility panel on every page:</b> settings persist and include dyslexia mode, text size, high contrast, reduced motion and calm mode.</li><li><b>Never colour alone:</b> chips show ✓, done tasks show “Done ✓”, chart bars carry letters and patterns.</li><li><b>Your tasks, your words:</b> add many tasks at once, edit any detail and reorder; the top of the list is what appears on Low days.</li><li><b>Focus mode:</b> one number, big and readable; a break button removes the guilt of stopping.</li></ul></div>`
 };
 /* ---- Router ---- */
 let T={on:false},lastStage=0;
@@ -1809,6 +1824,8 @@ else if(a==='fresh'){
   save();
   location.hash='#/onboard';
 }
+ feature/study-pattern-prediction
+
 
 
 else if (a === 'undo-tog') {
