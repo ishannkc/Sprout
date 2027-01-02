@@ -9,7 +9,7 @@ import {
 } from './achievements.js';
 
 import { mountCalendar } from './calendar-view.js';
-
+import { analyzeStudyPatterns } from './study-patterns.js';
 import { recommendations, moveRecommendation, taskPriority, deadlineInfo } from './prioritization.js';
 import { taskDeadline, scheduleTask, removeSchedule, localDateKey, rollover, isDue, occurrenceKey, completeOccurrence, undoCompletion } from './recurrence.js';
 import { recordCompletion, studyRecommendations } from "./recommendations.js";
@@ -24,7 +24,13 @@ import {
   taskKey,
   findDuplicateTasks
 } from "./planner.js";
+feature/study-pattern-prediction
+
 import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
+
+import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
 import { initCloudSync } from "./account.js";
 
 import { createStudyBackup, importStudyBackup } from "./data-backup.js";
@@ -67,6 +73,9 @@ const KEY='sprout.v1',DEF={
   streak:0,
   subjectColors:{}
 };
+ feature/study-pattern-prediction
+
+
 const storage = getBrowserStorage();
 let S = loadState(storage, DEF, KEY, (reason) => {
   const error = $('#err');
@@ -75,6 +84,9 @@ let S = loadState(storage, DEF, KEY, (reason) => {
     : 'Browser storage is unavailable. Your plan still works for this visit.';
   error.hidden = false;
 });
+ feature/study-pattern-prediction
+
+
 S.earnedBadges = normalizeEarnedBadges(S.earnedBadges);
 S.workload = normalizeWorkloadState(S.workload);
 S.demoMode = S.demoMode === true;
@@ -347,6 +359,185 @@ function plant(st,cls){let h=st*30,L='';for(let i=0;i<4;i++)if(st>i){const y=190
 const fl=st===4?`<g class="${cls||''}">${[0,72,144,216,288].map(a=>`<ellipse cx="100" cy="${200-h-16}" rx="8" ry="14" fill="var(--coral)" transform="rotate(${a} 100 ${200-h})"/>`).join('')}<circle cx="100" cy="${200-h}" r="9" fill="#e9b949"/></g>`:'';
 return `<svg viewBox="0 0 200 240" role="img" aria-label="Plant at stage ${st+1} of 5: ${SN[st]}"><path d="M68 205h64l-8 30H76z" fill="var(--coral)"/><ellipse cx="100" cy="205" rx="32" ry="7" fill="#6b4a37"/>${st===0?'<ellipse cx="100" cy="198" rx="8" ry="5" fill="#8a6a4f"/>':`<line x1="100" y1="200" x2="100" y2="${200-h}" stroke="var(--btn)" stroke-width="6" stroke-linecap="round"/>`}${L}${fl}</svg>`}
 const dots=()=>S.tasks.length?'':'';
+
+function studyPatternsSection() {
+  const patterns = analyzeStudyPatterns({
+    completionHistory: S.completionHistory,
+    energyCheckins: S.energyCheckins,
+    focusHistory: S.focusHistory,
+    demoMode: S.demoMode,
+  });
+
+  const heading = `
+    <h2 id="study-patterns-title">
+      Personalized study patterns
+    </h2>
+    <p class="mut">
+      Based on your last ${patterns.historyDays} days
+      of recorded activity.
+    </p>
+  `;
+
+  if (patterns.demoMode) {
+    return `
+      <section class="card study-patterns"
+        aria-labelledby="study-patterns-title">
+        ${heading}
+        <p class="mut">
+          Personalized predictions are unavailable in demo mode.
+          Build your own study history to discover your patterns.
+        </p>
+      </section>
+    `;
+  }
+
+  function renderBars(groups) {
+    const max = Math.max(1, ...groups.map(row => row.count));
+
+    return `
+      <ul class="sp-chart">
+        ${groups.map(row => `
+          <li class="sp-chart-row">
+            <div class="sp-chart-label">
+              <span>${esc(row.label)}</span>
+              <strong>${row.count}</strong>
+            </div>
+            <div class="sp-track" aria-hidden="true">
+              <div class="sp-fill"
+                style="width:${row.count / max * 100}%">
+              </div>
+            </div>
+          </li>
+        `).join('')}
+      </ul>
+    `;
+  }
+
+  return `
+    <section class="card study-patterns"
+      aria-labelledby="study-patterns-title">
+
+      ${heading}
+
+      <div class="sp-summary">
+        <div class="sp-stat">
+          <strong>${patterns.totalCompletions}</strong>
+          <span>Recorded completions</span>
+        </div>
+        <div class="sp-stat">
+          <strong>${patterns.activeDays}</strong>
+          <span>Active study days</span>
+        </div>
+      </div>
+
+      ${!patterns.sufficientHistory ? `
+        <p class="sp-notice">
+          Keep recording your study activity.
+          At least 10 completions across 5 different days
+          are needed for task-based predictions.
+        </p>
+      ` : ''}
+
+      <div class="sp-grid">
+        <div class="sp-panel">
+          <h3>Task completion times</h3>
+          ${renderBars(patterns.periods)}
+          <p class="mut">
+            ${patterns.timedCompletions} completions
+            with recorded times.
+          </p>
+        </div>
+
+        <div class="sp-panel">
+          <h3>Weekly study activity</h3>
+          ${renderBars(patterns.weekdays)}
+        </div>
+      </div>
+
+      <h3>Energy and study activity</h3>
+
+      <div class="sp-energy-grid">
+        ${patterns.energy.map(row => `
+          <div class="sp-energy">
+            <strong>
+              ${esc(row.level[0].toUpperCase() + row.level.slice(1))}
+            </strong>
+
+            <span class="sp-energy-value">
+              ${row.average === null
+                ? '—'
+                : row.average.toFixed(1)}
+            </span>
+
+            <span class="mut">
+              ${row.average === null
+                ? 'Not enough data'
+                : 'Recorded tasks/day'}
+            </span>
+
+            <small>
+              ${row.days} check-in ${row.days === 1 ? 'day' : 'days'}
+            </small>
+          </div>
+        `).join('')}
+      </div>
+
+      <p class="mut">
+        Energy averages require at least three past
+        check-in days per energy level.
+      </p>
+
+      <h3>Focus session patterns</h3>
+
+      <div class="sp-summary">
+        <div class="sp-stat">
+          <strong>${patterns.focus.sessions}</strong>
+          <span>Completed sessions</span>
+        </div>
+        <div class="sp-stat">
+          <strong>${patterns.focus.minutes}</strong>
+          <span>Total focus minutes</span>
+        </div>
+        <div class="sp-stat">
+          <strong>
+            ${patterns.focus.averageMinutes ?? '—'}
+          </strong>
+          <span>Average session minutes</span>
+        </div>
+      </div>
+
+      <h3>Personalized suggestions</h3>
+
+      ${patterns.predictions.length ? `
+        <ul class="sp-predictions">
+          ${patterns.predictions.map(item => `
+            <li>
+              <strong>${esc(item.title)}</strong>
+              <p>${esc(item.message)}</p>
+              <small class="mut">
+                ${esc(item.evidence)}
+              </small>
+            </li>
+          `).join('')}
+        </ul>
+      ` : `
+        <p class="mut">
+          More consistent study history will help
+          Sprout discover useful patterns.
+        </p>
+      `}
+
+      <p class="sp-disclaimer mut">
+        Suggestions reflect recorded activity, not
+        guaranteed productivity. Task completion times
+        do not necessarily represent study start times.
+        Missing completions do not prove that no studying
+        occurred.
+      </p>
+    </section>
+  `;
+}
+
 /* ---- Views ---- */
 const frequencies = { daily: 'Daily', weekly: 'Weekly', weekdays: 'Weekdays', custom: 'Custom days' };
 const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -664,10 +855,11 @@ function recordSessionIfNeeded(status = 'completed') {
   if (!T || T.mode !== 'focus' || T.recorded) return null;
   const now = new Date();
   const result = recordFocusSession(S.focusHistory, T, {
-    now,
-    dateKey: localDateKey(now),
-    energy: S.energyDate === day ? S.energy : undefined,
-    status,
+  now,
+  dateKey: localDateKey(now),
+  energy: S.energyDate === day ? S.energy : undefined,
+  status,
+  demoMode: S.demoMode,
   });
   if (!result.entry) {
     if (result.timer !== T && result.timer?.recorded) {
@@ -1215,11 +1407,37 @@ const focusCard = (() => {
     <p class="mut">${stats.totalSessions} ${stats.totalSessions === 1 ? 'session' : 'sessions'} completed · ${stats.totalMinutes} total minutes focused (Today: ${stats.todaySessions} · ${stats.todayMinutes} min).</p>
     <ol class="fh-list">${list.slice().reverse().slice(0, 10).map(entry => `<li><b>${entry.durationMinutes}-min focus</b> · <span class="mut">${esc(displaySessionTime(entry.completedAt))}</span></li>`).join('')}</ol>
   </div>`;
+
 })();
+ feature/study-pattern-prediction
+
+if (!H.length) return `
+  <div class="card" style="max-width:560px;margin:auto;text-align:center">
+    <div aria-hidden="true" style="font-size:3rem">📈</div>
+    <h1 style="font-size:1.75rem">No history yet</h1>
+    <p class="mut">Complete a few days with Sprout and patterns appear here.</p>
+    <button class="b" data-a="demo">Load demo week</button>
+  </div>
+  ${studyPatternsSection()}
+  ${subjectCard()}
+  ${workloadSection()}
+  ${achievementSection()}
+  ${focusCard}`;
+
+const mx = Math.max(...H.map(x => x.n), 1),
+  best = H.reduce((a, b) => b.n > a.n ? b : a),
+  low = H.filter(x => x.e === 'Low'),
+  avg = low.length
+    ? Math.round(low.reduce((s, x) => s + x.n, 0) / low.length)
+    : 0;
+return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>Your highest recorded daily completion count was ${best.n} tasks on ${FULL[best.d]}.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${studyPatternsSection()}${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
+plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
+
 if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`;
 const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
 return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
 plan:()=>{const ed=S._ed,ib='class="b o plan-task-btn"';
+
 const hasActiveFilters =
   taskFilters.search.trim() !== '' ||
   taskFilters.subject !== 'all' ||
@@ -1588,13 +1806,28 @@ if(a==='demo')demo();
 else if(a==='fresh'){
   if(S.demoMode){
     S.completionHistory=[];
-    S.tasks=S.tasks.map(({completedOn,nextScheduledFor,...task})=>({...task,done:false}));
+    S.tasks=S.tasks.map(
+      ({completedOn,nextScheduledFor,...task})=>({
+        ...task,
+        done:false
+      })
+    );
+
+    // Prevent an active demo timer from carrying over.
+    clearInterval(T.iv);
+    T={on:false};
+    S.activeTimer=null;
   }
+
   S.demoMode=false;
   S._ob=0;
   save();
   location.hash='#/onboard';
 }
+ feature/study-pattern-prediction
+
+
+
 else if (a === 'undo-tog') {
   if (!pendingUndo) return;
   const { taskId, occurrenceKey: occKey } = pendingUndo;
@@ -1664,9 +1897,20 @@ else if (a === 'energy') {
   S.energy = v;
   S.energyDate = localDateKey(new Date());
   // Insights retains seven activity days. Keep today's check-in and up to 28 prior dates separately.
-  const previous = Array.isArray(S.energyCheckins) ? S.energyCheckins : [];
-  S.energyCheckins = previous.filter(row => row?.k !== S.energyDate).slice(-28);
-  S.energyCheckins.push({ k: S.energyDate, e: v });
+  if (!S.demoMode) {
+    const previous = Array.isArray(S.energyCheckins)
+      ? S.energyCheckins
+      : [];
+
+    S.energyCheckins = previous
+      .filter(row => row?.k !== S.energyDate)
+      .slice(-28);
+
+    S.energyCheckins.push({
+      k: S.energyDate,
+      e: v,
+    });
+  }
   save();
   location.hash = '#/today';
 }
