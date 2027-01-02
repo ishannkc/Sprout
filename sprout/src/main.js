@@ -1,5 +1,8 @@
 import "./style.css";
 import { mountWeek } from './weekly-view.js';
+ feat/24-study-goals
+import { mountGoals } from './goals-view.js';
+
 import {
   achievementProgress,
   newlyEarnedBadges,
@@ -10,6 +13,7 @@ import {
 
 import { mountCalendar } from './calendar-view.js';
 import { analyzeStudyPatterns } from './study-patterns.js';
+
 import { recommendations, moveRecommendation, taskPriority, deadlineInfo } from './prioritization.js';
 import { taskDeadline, scheduleTask, removeSchedule, localDateKey, rollover, isDue, occurrenceKey, completeOccurrence, undoCompletion } from './recurrence.js';
 import { recordCompletion, studyRecommendations } from "./recommendations.js";
@@ -69,7 +73,11 @@ const KEY='sprout.v1',DEF={
   demoMode:false,
   occurrenceHistory:[],
   focusHistory:[],
+ feat/24-study-goals
+    goalHistory:[],
+
   workload:{dismissed:{},snapshots:[]},
+
   streak:0,
   subjectColors:{}
 };
@@ -1637,6 +1645,10 @@ if(v==='focus'){
 $('#nav').innerHTML=(v===''||v==='onboard')?`<a href="#/design">Design notes</a><button type="button" class="lnk" data-a="ap" aria-haspopup="dialog"><span aria-hidden="true">♿</span> Accessibility</button>`:NAVL.map(x=>`<a href="#/${x[0]}" ${x[0]===v?'aria-current="page"':''} class="${x[0]==='insights'||x[0]==='design'?'ne':''}">${x[1]}</a>`).join('')+`<button type="button" class="lnk" data-a="ap" aria-haspopup="dialog"><span aria-hidden="true">♿</span> Accessibility</button>`;
 const draft = keep && v === 'today' && $('#nt')?.value;
 $('#main').innerHTML=V[v]();
+ feat/24-study-goals
+if (v === 'week') mountWeek($('#week'), S, day, { esc, displayDate, save: persist, say, subjectKey });
+if (v === 'insights') mountGoals($('#main'), S, day, { displayDate, save: persist, say });
+
 if (v === 'week') mountWeek($('#week'), S, day, {
   esc, displayDate, save: persist, say, subjectKey,
   onPlanUpdate: () => {
@@ -1667,6 +1679,7 @@ if (v === 'calendar') mountCalendar($('#calendar'), S, day, {
 namePage(v);
 // The focus page covers the header, so keep hidden links out of the Tab order.
 $('#hd').toggleAttribute('inert', v === 'focus');
+
 
 if (draft && $('#nt')) $('#nt').value = draft;
 if(v==='today')S._ls=stage();
