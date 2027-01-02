@@ -40,6 +40,22 @@ recorded completions (at least three across two local dates). With too little
 history or a tie, the existing order wins. You can still choose any task or
 show more tasks. Suggestions stay on this device and never reorder your list.
 
+## Personalized study pattern prediction
+
+Sprout analyzes the last 28 days of recorded study activity to discover personal study patterns and generate evidence-based suggestions.
+
+- **Time-of-day patterns:** Visualizes task completions across four periods of the day.
+- **Weekly patterns:** Identifies recurring completion trends across weekdays.
+- **Energy insights:** Compares average recorded task completions across energy levels.
+- **Focus patterns:** Summarizes completed focus sessions and suggests typical session durations.
+- **Personalized suggestions:** Generates recommendations when sufficient historical data is available.
+- **Insufficient-data handling:** Avoids unsupported predictions when study history is limited.
+- **Demo protection:** Disables personalized predictions in demo mode and excludes marked demo focus sessions.
+
+Task-based predictions require at least 10 recorded completions across five distinct days. Energy averages require at least three past check-in days per energy level.
+
+The prediction engine runs locally without requiring an external AI service or API key. Suggestions reflect recorded activity rather than guaranteed productivity.
+
 ## Weekly plan
 
 Open **Weekly plan** and set your study minutes for each day (0 for a day off). Choose subject priorities and optional energy preferences, then select **Generate plan**. Auto uses today's dated check-in, then patterns from the previous 28 days. Sprout keeps the latest check-in per day for up to 29 dates, including today. A weekday needs at least two dated observations. Completed focus sessions fill gaps in daily logs. Ties and missing evidence are neutral.

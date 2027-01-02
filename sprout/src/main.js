@@ -1,5 +1,8 @@
 import "./style.css";
 import { mountWeek } from './weekly-view.js';
+ feat/24-study-goals
+import { mountGoals } from './goals-view.js';
+
 import {
   achievementProgress,
   newlyEarnedBadges,
@@ -9,6 +12,7 @@ import {
 } from './achievements.js';
 
 import { mountCalendar } from './calendar-view.js';
+import { analyzeStudyPatterns } from './study-patterns.js';
 
 import { recommendations, moveRecommendation, taskPriority, deadlineInfo } from './prioritization.js';
 import { taskDeadline, scheduleTask, removeSchedule, localDateKey, rollover, isDue, occurrenceKey, completeOccurrence, undoCompletion } from './recurrence.js';
@@ -24,6 +28,7 @@ import {
   taskKey,
   findDuplicateTasks
 } from "./planner.js";
+ feat/estimated-vs-actual-time
 
  import {
   normalizeActualMinutes,
@@ -34,6 +39,13 @@ import {
 
 
  
+
+import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
+feature/study-pattern-prediction
+
+import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
 
 import { getBrowserStorage, loadState, saveState } from "./storage.js";
 
@@ -76,10 +88,19 @@ const KEY='sprout.v1',DEF={
   demoMode:false,
   occurrenceHistory:[],
   focusHistory:[],
+ feat/24-study-goals
+    goalHistory:[],
+
   workload:{dismissed:{},snapshots:[]},
+
   streak:0,
   subjectColors:{}
 };
+ feat/estimated-vs-actual-time
+
+ feature/study-pattern-prediction
+
+
 
 const storage = getBrowserStorage();
 let S = loadState(storage, DEF, KEY, (reason) => {
@@ -89,6 +110,9 @@ let S = loadState(storage, DEF, KEY, (reason) => {
     : 'Browser storage is unavailable. Your plan still works for this visit.';
   error.hidden = false;
 });
+ feature/study-pattern-prediction
+
+ feat/estimated-vs-actual-time
 
 
 
@@ -364,6 +388,185 @@ function plant(st,cls){let h=st*30,L='';for(let i=0;i<4;i++)if(st>i){const y=190
 const fl=st===4?`<g class="${cls||''}">${[0,72,144,216,288].map(a=>`<ellipse cx="100" cy="${200-h-16}" rx="8" ry="14" fill="var(--coral)" transform="rotate(${a} 100 ${200-h})"/>`).join('')}<circle cx="100" cy="${200-h}" r="9" fill="#e9b949"/></g>`:'';
 return `<svg viewBox="0 0 200 240" role="img" aria-label="Plant at stage ${st+1} of 5: ${SN[st]}"><path d="M68 205h64l-8 30H76z" fill="var(--coral)"/><ellipse cx="100" cy="205" rx="32" ry="7" fill="#6b4a37"/>${st===0?'<ellipse cx="100" cy="198" rx="8" ry="5" fill="#8a6a4f"/>':`<line x1="100" y1="200" x2="100" y2="${200-h}" stroke="var(--btn)" stroke-width="6" stroke-linecap="round"/>`}${L}${fl}</svg>`}
 const dots=()=>S.tasks.length?'':'';
+
+function studyPatternsSection() {
+  const patterns = analyzeStudyPatterns({
+    completionHistory: S.completionHistory,
+    energyCheckins: S.energyCheckins,
+    focusHistory: S.focusHistory,
+    demoMode: S.demoMode,
+  });
+
+  const heading = `
+    <h2 id="study-patterns-title">
+      Personalized study patterns
+    </h2>
+    <p class="mut">
+      Based on your last ${patterns.historyDays} days
+      of recorded activity.
+    </p>
+  `;
+
+  if (patterns.demoMode) {
+    return `
+      <section class="card study-patterns"
+        aria-labelledby="study-patterns-title">
+        ${heading}
+        <p class="mut">
+          Personalized predictions are unavailable in demo mode.
+          Build your own study history to discover your patterns.
+        </p>
+      </section>
+    `;
+  }
+
+  function renderBars(groups) {
+    const max = Math.max(1, ...groups.map(row => row.count));
+
+    return `
+      <ul class="sp-chart">
+        ${groups.map(row => `
+          <li class="sp-chart-row">
+            <div class="sp-chart-label">
+              <span>${esc(row.label)}</span>
+              <strong>${row.count}</strong>
+            </div>
+            <div class="sp-track" aria-hidden="true">
+              <div class="sp-fill"
+                style="width:${row.count / max * 100}%">
+              </div>
+            </div>
+          </li>
+        `).join('')}
+      </ul>
+    `;
+  }
+
+  return `
+    <section class="card study-patterns"
+      aria-labelledby="study-patterns-title">
+
+      ${heading}
+
+      <div class="sp-summary">
+        <div class="sp-stat">
+          <strong>${patterns.totalCompletions}</strong>
+          <span>Recorded completions</span>
+        </div>
+        <div class="sp-stat">
+          <strong>${patterns.activeDays}</strong>
+          <span>Active study days</span>
+        </div>
+      </div>
+
+      ${!patterns.sufficientHistory ? `
+        <p class="sp-notice">
+          Keep recording your study activity.
+          At least 10 completions across 5 different days
+          are needed for task-based predictions.
+        </p>
+      ` : ''}
+
+      <div class="sp-grid">
+        <div class="sp-panel">
+          <h3>Task completion times</h3>
+          ${renderBars(patterns.periods)}
+          <p class="mut">
+            ${patterns.timedCompletions} completions
+            with recorded times.
+          </p>
+        </div>
+
+        <div class="sp-panel">
+          <h3>Weekly study activity</h3>
+          ${renderBars(patterns.weekdays)}
+        </div>
+      </div>
+
+      <h3>Energy and study activity</h3>
+
+      <div class="sp-energy-grid">
+        ${patterns.energy.map(row => `
+          <div class="sp-energy">
+            <strong>
+              ${esc(row.level[0].toUpperCase() + row.level.slice(1))}
+            </strong>
+
+            <span class="sp-energy-value">
+              ${row.average === null
+                ? '—'
+                : row.average.toFixed(1)}
+            </span>
+
+            <span class="mut">
+              ${row.average === null
+                ? 'Not enough data'
+                : 'Recorded tasks/day'}
+            </span>
+
+            <small>
+              ${row.days} check-in ${row.days === 1 ? 'day' : 'days'}
+            </small>
+          </div>
+        `).join('')}
+      </div>
+
+      <p class="mut">
+        Energy averages require at least three past
+        check-in days per energy level.
+      </p>
+
+      <h3>Focus session patterns</h3>
+
+      <div class="sp-summary">
+        <div class="sp-stat">
+          <strong>${patterns.focus.sessions}</strong>
+          <span>Completed sessions</span>
+        </div>
+        <div class="sp-stat">
+          <strong>${patterns.focus.minutes}</strong>
+          <span>Total focus minutes</span>
+        </div>
+        <div class="sp-stat">
+          <strong>
+            ${patterns.focus.averageMinutes ?? '—'}
+          </strong>
+          <span>Average session minutes</span>
+        </div>
+      </div>
+
+      <h3>Personalized suggestions</h3>
+
+      ${patterns.predictions.length ? `
+        <ul class="sp-predictions">
+          ${patterns.predictions.map(item => `
+            <li>
+              <strong>${esc(item.title)}</strong>
+              <p>${esc(item.message)}</p>
+              <small class="mut">
+                ${esc(item.evidence)}
+              </small>
+            </li>
+          `).join('')}
+        </ul>
+      ` : `
+        <p class="mut">
+          More consistent study history will help
+          Sprout discover useful patterns.
+        </p>
+      `}
+
+      <p class="sp-disclaimer mut">
+        Suggestions reflect recorded activity, not
+        guaranteed productivity. Task completion times
+        do not necessarily represent study start times.
+        Missing completions do not prove that no studying
+        occurred.
+      </p>
+    </section>
+  `;
+}
+
 /* ---- Views ---- */
 const frequencies = { daily: 'Daily', weekly: 'Weekly', weekdays: 'Weekdays', custom: 'Custom days' };
 const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -714,10 +917,11 @@ function recordSessionIfNeeded(status = 'completed') {
   if (!T || T.mode !== 'focus' || T.recorded) return null;
   const now = new Date();
   const result = recordFocusSession(S.focusHistory, T, {
-    now,
-    dateKey: localDateKey(now),
-    energy: S.energyDate === day ? S.energy : undefined,
-    status,
+  now,
+  dateKey: localDateKey(now),
+  energy: S.energyDate === day ? S.energy : undefined,
+  status,
+  demoMode: S.demoMode,
   });
   if (!result.entry) {
     if (result.timer !== T && result.timer?.recorded) {
@@ -1234,10 +1438,10 @@ const suggestions = studyRecommendations(plan.rows.map(row => row.task), S.compl
   visible: plan.rows.slice(0, a.length), manual: Boolean(plan.order), energy: e, expanded, now: new Date(),
 });
 const list=a.length?todayList(plan,a.length):`<div class="card" style="text-align:center"><div aria-hidden="true" style="font-size:3rem">🪴</div><h2>Nothing planned yet</h2><p class="mut">Add your first task, or load sample tasks to explore.</p><a class="b" href="#/plan">Add my tasks</a> <button class="b o" data-a="demo">Load demo tasks</button></div>`;
-return `<div class="${e==='low'?'low':''}"><div class="row" style="justify-content:space-between"><div><h1>${S.name?'Hi '+esc(S.name)+'. ':''}${E.t==='Low'?'A gentle day':E.t==='Okay'?'A steady day':'A big day'}</h1><p class="mut" style="font-size:1.25rem">${E.msg}</p></div><a class="b o" href="#/checkin">Change energy</a></div>
-<div class="grid g2" style="margin-top:16px"><div><div class="row" style="margin-bottom:12px;justify-content:space-between"><h2 style="margin:0;font-size:1.25rem">${e==='low'?'Your tiny steps':'Today’s tasks'}</h2><span aria-hidden="true" class="mut">${dn} of ${a.length} done</span></div><div class="prog" role="progressbar" aria-label="Tasks done" aria-valuemin="0" aria-valuemax="${a.length}" aria-valuenow="${dn}" style="margin-bottom:20px"><i style="width:${a.length?dn/a.length*100:0}%"></i></div>${list}
+return `<div class="${e==='low'?'low':''}"><div class="row today-head" style="justify-content:space-between"><div><h1>${S.name?'Hi '+esc(S.name)+'. ':''}${E.t==='Low'?'A gentle day':E.t==='Okay'?'A steady day':'A big day'}</h1><p class="mut" style="font-size:1.25rem">${E.msg}</p></div><a class="b o" href="#/checkin">Change energy</a></div>
+<div class="grid g2" style="margin-top:16px"><div><div class="row today-progress-head" style="margin-bottom:12px;justify-content:space-between"><h2 style="margin:0;font-size:1.25rem">${e==='low'?'Your tiny steps':'Today’s tasks'}</h2><span aria-hidden="true" class="mut">${dn} of ${a.length} done</span></div><div class="prog" role="progressbar" aria-label="Tasks done" aria-valuemin="0" aria-valuemax="${a.length}" aria-valuenow="${dn}" style="margin-bottom:20px"><i style="width:${a.length?dn/a.length*100:0}%"></i></div>${list}
 ${a.length&&dn===a.length?'<div class="card" style="margin-top:20px"><h3>Today’s goal complete 🌸</h3><p class="mut" style="margin:0">Your plant is in full bloom. Rest well.</p></div>':''}
-<p style="margin-top:16px"><a href="#/plan">Manage, edit or reorder my tasks</a></p>${e!=='low'?`<form data-a="add" class="row" style="margin-top:20px;flex-wrap:nowrap"><label class="sr" for="nt">Add a task</label><input id="nt" type="text" placeholder="Add a task…" aria-describedby="nt-error"><button class="b o" type="submit">Add</button></form><p id="nt-error" class="field-err" role="alert"></p>`:''}</div>
+<p style="margin-top:16px"><a href="#/plan">Manage, edit or reorder my tasks</a></p>${e!=='low'?`<form data-a="add" class="row quick-add" style="margin-top:20px"><label class="sr" for="nt">Add a task</label><input id="nt" type="text" placeholder="Add a task…" aria-describedby="nt-error"><button class="b o" type="submit">Add</button></form><p id="nt-error" class="field-err" role="alert"></p>`:''}</div>
 <aside class="grid" style="align-content:start">${workloadSection({ compact: true })}<section class="card ne" aria-labelledby="study-recommendations"><h2 id="study-recommendations" style="font-size:1.25rem">Your study recommendations</h2><ul>${suggestions.map(message=>`<li>${esc(message)}</li>`).join('')}</ul><p class="mut" style="font-size:.875rem">Based on your recorded activity, not measured focus time.</p></section><div class="card pl"><h2 style="font-size:1.25rem">Your plant</h2><div id="pl">${plant(st,rm()?'':(S._ls!==st?'pop':''))}</div><p style="margin:0"><b>${SN[st]}</b> <span class="mut">· stage ${st+1} of 5</span></p></div>
 
 
@@ -1278,11 +1482,44 @@ const focusCard = (() => {
     <p class="mut">${stats.totalSessions} ${stats.totalSessions === 1 ? 'session' : 'sessions'} completed · ${stats.totalMinutes} total minutes focused (Today: ${stats.todaySessions} · ${stats.todayMinutes} min).</p>
     <ol class="fh-list">${list.slice().reverse().slice(0, 10).map(entry => `<li><b>${entry.durationMinutes}-min focus</b> · <span class="mut">${esc(displaySessionTime(entry.completedAt))}</span></li>`).join('')}</ol>
   </div>`;
+
 })();
+ feat/estimated-vs-actual-time
 if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`;
 const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
 return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`},
 plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
+
+ feature/study-pattern-prediction
+
+if (!H.length) return `
+  <div class="card" style="max-width:560px;margin:auto;text-align:center">
+    <div aria-hidden="true" style="font-size:3rem">📈</div>
+    <h1 style="font-size:1.75rem">No history yet</h1>
+    <p class="mut">Complete a few days with Sprout and patterns appear here.</p>
+    <button class="b" data-a="demo">Load demo week</button>
+  </div>
+  ${studyPatternsSection()}
+  ${subjectCard()}
+  ${workloadSection()}
+  ${achievementSection()}
+  ${focusCard}`;
+
+const mx = Math.max(...H.map(x => x.n), 1),
+  best = H.reduce((a, b) => b.n > a.n ? b : a),
+  low = H.filter(x => x.e === 'Low'),
+  avg = low.length
+    ? Math.round(low.reduce((s, x) => s + x.n, 0) / low.length)
+    : 0;
+return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>Your highest recorded daily completion count was ${best.n} tasks on ${FULL[best.d]}.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${studyPatternsSection()}${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
+plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
+
+if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`;
+const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
+return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
+plan:()=>{const ed=S._ed,ib='class="b o plan-task-btn"';
+
+
 const hasActiveFilters =
   taskFilters.search.trim() !== '' ||
   taskFilters.subject !== 'all' ||
@@ -1294,7 +1531,11 @@ const hasActiveFilters =
 const subjects = [...new Set(S.tasks.map(t => t.s).filter(Boolean))].sort();
 
 const filteredTasks = filterAndSortTasks(S.tasks, taskFilters);
+ feat/estimated-vs-actual-time
 const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${actualTimeField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px"><span data-summary="${i}" style="flex:1;min-width:180px">${planSummary(t)}</span><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></li>`;
+
+const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li class="plan-task-item"><span class="plan-task-summary" data-summary="${i}">${planSummary(t)}</span><div class="row plan-task-actions"><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></div></li>`;
+
 return `<div style="max-width:760px;margin:auto"><h1>My tasks</h1><p class="mut" style="font-size:1.25rem">Add, edit and reorder your own tasks. Today recommends 2 tasks on Low days and 4 on Okay days. Reordering here keeps your own list separate.</p>
 <form class="card single-task" data-a="single">
   <h2>Add a task</h2>
@@ -1455,7 +1696,7 @@ ${completionLog()}
   <div id="backup-feedback" style="margin-top:12px"></div>
 </section>
 <div class="row" style="margin-top:24px"><a class="b o" href="#/onboard">Edit my name, subjects and study time</a><a class="b" href="#/checkin">Back to my day</a></div></div>`},
-design:()=>`<div style="max-width:760px;margin:auto"><h1>Design decisions</h1><h2>The problem</h2><p>Students abandon planners because long lists feel like accusations on low-energy days. Guilt leads to avoidance, avoidance leads to quitting.</p><h2>Personas</h2><div class="grid"><div class="card"><h3>Meera, 19, first-year engineering</h3><p class="mut" style="margin:0">Juggles six subjects and variable sleep. Needs permission to do less on bad days without feeling behind.</p></div><div class("card"><h3>Sam, 21, dyslexia, final-year</h3><p class("mut" style("margin:0">Dense screens tire him. Needs adjustable type, spacing and a way to hide clutter.</p></div></div><h2 style("margin-top:32px">Why each choice</h2><ul><li><b>Energy check-in first:</b> the plan follows the person, not the reverse.</li><li><b>Max two tiny steps on Low days:</b> lowers the barrier to starting; whitespace and soft surfaces lower visual load.</li><li><b>A plant, not a score:</b> growth feedback rewards progress without punishing missed days.</li><li><b>Accessibility panel on every page:</b> settings persist and include dyslexia mode, text size, high contrast, reduced motion and calm mode.</li><li><b>Never colour alone:</b> chips show ✓, done tasks show “Done ✓”, chart bars carry letters and patterns.</li><li><b>Your tasks, your words:</b> add many tasks at once, edit any detail and reorder; the top of the list is what appears on Low days.</li><li><b>Focus mode:</b> one number, big and readable; a break button removes the guilt of stopping.</li></ul></div>`
+design:()=>`<div style="max-width:760px;margin:auto"><h1>Design decisions</h1><h2>The problem</h2><p>Students abandon planners because long lists feel like accusations on low-energy days. Guilt leads to avoidance, avoidance leads to quitting.</p><h2>Personas</h2><div class="grid"><div class="card"><h3>Meera, 19, first-year engineering</h3><p class="mut" style="margin:0">Juggles six subjects and variable sleep. Needs permission to do less on bad days without feeling behind.</p></div><div class="card"><h3>Sam, 21, dyslexia, final-year</h3><p class="mut" style="margin:0">Dense screens tire him. Needs adjustable type, spacing and a way to hide clutter.</p></div></div><h2 style="margin-top:32px">Why each choice</h2><ul><li><b>Energy check-in first:</b> the plan follows the person, not the reverse.</li><li><b>Max two tiny steps on Low days:</b> lowers the barrier to starting; whitespace and soft surfaces lower visual load.</li><li><b>A plant, not a score:</b> growth feedback rewards progress without punishing missed days.</li><li><b>Accessibility panel on every page:</b> settings persist and include dyslexia mode, text size, high contrast, reduced motion and calm mode.</li><li><b>Never colour alone:</b> chips show ✓, done tasks show “Done ✓”, chart bars carry letters and patterns.</li><li><b>Your tasks, your words:</b> add many tasks at once, edit any detail and reorder; the top of the list is what appears on Low days.</li><li><b>Focus mode:</b> one number, big and readable; a break button removes the guilt of stopping.</li></ul></div>`
 };
 /* ---- Router ---- */
 let T={on:false},lastStage=0;
@@ -1486,6 +1727,10 @@ if(v==='focus'){
 $('#nav').innerHTML=(v===''||v==='onboard')?`<a href="#/design">Design notes</a><button type="button" class="lnk" data-a="ap" aria-haspopup="dialog"><span aria-hidden="true">♿</span> Accessibility</button>`:NAVL.map(x=>`<a href="#/${x[0]}" ${x[0]===v?'aria-current="page"':''} class="${x[0]==='insights'||x[0]==='design'?'ne':''}">${x[1]}</a>`).join('')+`<button type="button" class="lnk" data-a="ap" aria-haspopup="dialog"><span aria-hidden="true">♿</span> Accessibility</button>`;
 const draft = keep && v === 'today' && $('#nt')?.value;
 $('#main').innerHTML=V[v]();
+ feat/24-study-goals
+if (v === 'week') mountWeek($('#week'), S, day, { esc, displayDate, save: persist, say, subjectKey });
+if (v === 'insights') mountGoals($('#main'), S, day, { displayDate, save: persist, say });
+
 if (v === 'week') mountWeek($('#week'), S, day, {
   esc, displayDate, save: persist, say, subjectKey,
   onPlanUpdate: () => {
@@ -1516,6 +1761,7 @@ if (v === 'calendar') mountCalendar($('#calendar'), S, day, {
 namePage(v);
 // The focus page covers the header, so keep hidden links out of the Tab order.
 $('#hd').toggleAttribute('inert', v === 'focus');
+
 
 if (draft && $('#nt')) $('#nt').value = draft;
 if(v==='today')S._ls=stage();
@@ -1655,16 +1901,30 @@ if(a==='demo')demo();
 else if(a==='fresh'){
   if(S.demoMode){
     S.completionHistory=[];
-    S.tasks=S.tasks.map(({completedOn,nextScheduledFor,...task})=>({...task,done:false}));
+    S.tasks=S.tasks.map(
+      ({completedOn,nextScheduledFor,...task})=>({
+        ...task,
+        done:false
+      })
+    );
+
+    // Prevent an active demo timer from carrying over.
+    clearInterval(T.iv);
+    T={on:false};
+    S.activeTimer=null;
   }
+
   S.demoMode=false;
   S._ob=0;
   save();
   location.hash='#/onboard';
 }
+ feat/estimated-vs-actual-time
 
 
-else if(a==='ap'){panel();$('#ap').showModal()}else if(a==='apx')$('#ap').close();else if(a==='apr'){S.set={...DEF.set};save();apply();panel()}
+ feature/study-pattern-prediction
+
+
 
 
 else if (a === 'undo-tog') {
@@ -1736,9 +1996,20 @@ else if (a === 'energy') {
   S.energy = v;
   S.energyDate = localDateKey(new Date());
   // Insights retains seven activity days. Keep today's check-in and up to 28 prior dates separately.
-  const previous = Array.isArray(S.energyCheckins) ? S.energyCheckins : [];
-  S.energyCheckins = previous.filter(row => row?.k !== S.energyDate).slice(-28);
-  S.energyCheckins.push({ k: S.energyDate, e: v });
+  if (!S.demoMode) {
+    const previous = Array.isArray(S.energyCheckins)
+      ? S.energyCheckins
+      : [];
+
+    S.energyCheckins = previous
+      .filter(row => row?.k !== S.energyDate)
+      .slice(-28);
+
+    S.energyCheckins.push({
+      k: S.energyDate,
+      e: v,
+    });
+  }
   save();
   location.hash = '#/today';
 }

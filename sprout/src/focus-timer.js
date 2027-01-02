@@ -209,8 +209,7 @@ export function elapsedSessionSeconds(timer) {
   return Math.max(0, timer.total - timer.left);
 }
 
-export function recordFocusSession(history, timer, { now = new Date(), dateKey, energy = null, status = 'completed' } = {}) {
-  const list = Array.isArray(history) ? history : [];
+export function recordFocusSession(history, timer, { now = new Date(), dateKey, energy = null, status = 'completed', demoMode = false } = {}) {  const list = Array.isArray(history) ? history : [];
   if (!timer || timer.mode !== 'focus' || timer.recorded) {
     return { history: list, timer, entry: null };
   }
@@ -249,6 +248,7 @@ export function recordFocusSession(history, timer, { now = new Date(), dateKey, 
     elapsedSeconds,
     status: safeStatus,
     mode: 'focus',
+    ...(demoMode === true ? { demoMode: true } : {}),
     ...(typeof energy === 'string' && energy ? { energy } : {}),
     ...(timer.subject ? { subject: timer.subject } : {}),
   };
@@ -339,6 +339,7 @@ export function sanitizeFocusHistory(raw) {
       elapsedSeconds,
       status,
       mode: 'focus',
+      ...(item.demoMode === true ? { demoMode: true } : {}),
       ...(typeof item.energy === 'string' && item.energy ? { energy: item.energy } : {}),
       ...(typeof item.subject === 'string' && item.subject.trim() ? { subject: item.subject.trim() } : {}),
     });
