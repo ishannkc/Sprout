@@ -28,12 +28,27 @@ import {
   taskKey,
   findDuplicateTasks
 } from "./planner.js";
+ feat/estimated-vs-actual-time
+
+ import {
+  normalizeActualMinutes,
+    compareTaskTime,
+    formatDifference,
+    summarizeTimeUsage,
+} from "./time-comparison.js";
+
+
+ 
+
+import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
 feature/study-pattern-prediction
 
 import { getBrowserStorage, loadState, saveState } from "./storage.js";
 
 
 import { getBrowserStorage, loadState, saveState } from "./storage.js";
+
 
 import { initCloudSync } from "./account.js";
 
@@ -81,7 +96,10 @@ const KEY='sprout.v1',DEF={
   streak:0,
   subjectColors:{}
 };
+ feat/estimated-vs-actual-time
+
  feature/study-pattern-prediction
+
 
 
 const storage = getBrowserStorage();
@@ -93,6 +111,9 @@ let S = loadState(storage, DEF, KEY, (reason) => {
   error.hidden = false;
 });
  feature/study-pattern-prediction
+
+ feat/estimated-vs-actual-time
+
 
 
 S.earnedBadges = normalizeEarnedBadges(S.earnedBadges);
@@ -674,6 +695,26 @@ function workloadSection({ compact = false } = {}) {
   </section>`;
 }
 
+function timeUsageSection() {
+  const usage = summarizeTimeUsage(S.tasks);
+  if (!usage.count) {
+    return `<section class="card" style="margin-top:24px" aria-labelledby="time-usage-title">
+      <h2 id="time-usage-title" style="font-size:1.25rem">Estimated vs actual time</h2>
+      <p class="mut">Add actual minutes to tasks to compare your estimates with the time you spent.</p>
+    </section>`;
+  }
+  return `<section class="card" style="margin-top:24px" aria-labelledby="time-usage-title">
+    <h2 id="time-usage-title" style="font-size:1.25rem">Estimated vs actual time</h2>
+    <p class="mut">Based on ${usage.count} task${usage.count === 1 ? '' : 's'} with recorded actual time.</p>
+    <dl class="wl-metrics">
+      <div><dt>Estimated total</dt><dd>${usage.totalEstimated} min</dd></div>
+      <div><dt>Actual total</dt><dd>${usage.totalActual} min</dd></div>
+      <div><dt>Difference</dt><dd>${formatDifference(usage.difference)}</dd></div>
+      <div><dt>Average per task</dt><dd>${usage.averageDifference >= 0 ? '+' : ''}${usage.averageDifference} min</dd></div>
+    </dl>
+  </section>`;
+}
+
 function achievementSection() {
   const now = new Date();
   const plannedKeys = activeWeeklyPlanKeys(now);
@@ -724,12 +765,24 @@ function noteField(task = {}) {
     <button type="button" class="lnk" data-a="clearNote">Clear note</button>`;
 }
 
+function actualTimeField(task = {}) {
+  return `<label class="f">Actual minutes spent (optional)
+    <input name="actualM" type="text" inputmode="numeric"
+      value="${task.actualM ?? ''}" placeholder="e.g. 30"
+      style="width: 140px; flex-shrink: 0;">
+  </label>`;
+}
+
 function noteSummary(task) {
   return task.notes ? `<span class="schedule">📝 ${esc(task.notes)}</span>` : '';
 }
 
 function planSummary(t) {
-  return `${subjectDot(t.s)}<b>${esc(t.t)}</b>${t.done?' ✓ done':''}<br><span class="mut" style="font-size:.875rem">${esc(t.s)} · ${esc(t.m||25)} min · First step: ${esc(t.tiny)}</span>${prioritySummary(t)}${scheduleSummary(t)}${noteSummary(t)}`;
+  const cmp = compareTaskTime(t);
+  const timeText = cmp
+    ? `${cmp.estimated} min (est) · ${cmp.actual} min (actual) · ${formatDifference(cmp.difference)}`
+    : `${esc(t.m || 25)} min`;
+  return `${subjectDot(t.s)}<b>${esc(t.t)}</b>${t.done ? ' ✓ done' : ''}<br><span class="mut" style="font-size:.875rem">${esc(t.s)} · ${timeText} · First step: ${esc(t.tiny)}</span>${prioritySummary(t)}${scheduleSummary(t)}${noteSummary(t)}`;
 }
 
 function prioritySummary(task, info = deadlineInfo(task, day)) {
@@ -752,6 +805,7 @@ function todayList(plan, limit) {
   const positions = new Map(items.map((item, i) => [item.key, i]));
   const row = item => {
     const { task: t, key } = item;
+    const cmp = compareTaskTime(t);
     const index = positions.get(key);
     const id = esc(t.id);
     const context = low && !String(t.tiny).includes(t.t) ? t.t + ' · ' + t.s : t.s;
@@ -765,7 +819,7 @@ function todayList(plan, limit) {
         <span class="mut">${esc(context)}${t.done ? ' · Done ✓' : ''}</span>
         ${prioritySummary(t, item)}${scheduleSummary(t)}${noteSummary(t)}</span>
       </label>
-      <div class="row"><span class="tag">${low ? 10 : item.minutes} min</span>
+      <div class="row"><span class="tag">${cmp ? `${cmp.estimated} est / ${cmp.actual} actual` : `${low ? 10 : item.minutes} min`}</span>
         ${t.done || !key ? '' : move('up', index === 0) + move('down', index === items.length - 1)}
       </div>
     </li>`;
@@ -1276,14 +1330,27 @@ function saveTask(form) {
   let task = previous ? { ...previous } : { id: freshId(), done: false, m: 25 };
   task.t = title;
   task.s = data.get('s').trim() || 'General';
-    const notes = (data.get('notes') || '').trim();
+
+      const notes = (data.get('notes') || '').trim();
   if (notes) task.notes = notes;
   else delete task.notes;
+
+  const rawActual = data.get('actualM');
+  if (rawActual !== null && String(rawActual).trim() !== '') {
+    task.actualM = normalizeActualMinutes(rawActual);
+  } else {
+   delete task.actualM;
+  }
+
   if (editing) {
     task.m = Math.min(180, Math.max(5, parseInt(data.get('m'), 10) || 25));
     task.tiny = data.get('tiny').trim() || 'Start with just 10 minutes';
-  } else task.tiny = 'Start with just 10 minutes: ' + title;
-
+  } else {
+    if (data.get('m')) {
+      task.m = Math.min(180, Math.max(5, parseInt(data.get('m'), 10) || 25));
+    }
+    task.tiny = 'Start with just 10 minutes: ' + title;
+  }
   const frequency = data.get('frequency');
   const days = data.getAll('days').map(Number);
   const start = data.get('start');
@@ -1417,6 +1484,12 @@ const focusCard = (() => {
   </div>`;
 
 })();
+ feat/estimated-vs-actual-time
+if(!H.length)return `<div class="card" style="max-width:560px;margin:auto;text-align:center"><div aria-hidden="true" style="font-size:3rem">📈</div><h1 style="font-size:1.75rem">No history yet</h1><p class="mut">Complete a few days with Sprout and patterns appear here.</p><button class="b" data-a="demo">Load demo week</button></div>${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`;
+const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.filter(x=>x.e==='Low'),avg=low.length?Math.round(low.reduce((s,x)=>s+x.n,0)/low.length):0,tm=(S.time||'Morning').toLowerCase();
+return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${timeUsageSection()}${workloadSection()}${achievementSection()}${focusCard}`},
+plan:()=>{const ed=S._ed,ib='class="b o" style="padding:0 14px;min-width:48px"';
+
  feature/study-pattern-prediction
 
 if (!H.length) return `
@@ -1446,6 +1519,7 @@ const mx=Math.max(...H.map(x=>x.n),1),best=H.reduce((a,b)=>b.n>a.n?b:a),low=H.fi
 return `<h1>Your week</h1><div class="card"><p style="font-size:1.25rem"><b>You focus best on ${FULL[best.d]} ${tm}s.</b> <span class="mut">${low.length?`Even on Low days you finished about ${avg} tasks. Small steps add up.`:''}</span></p><svg class="chart" viewBox="0 0 420 220" role="img" aria-label="Tasks completed per day: ${H.map(x=>`${x.d} ${x.n} tasks on a ${x.e} day`).join(', ')}" style="width:100%;max-width:640px">${H.map((x,i)=>{const h=x.n/mx*140,X=14+i*58;const fill=x.e==='Great'?'var(--btn)':x.e==='Okay'?'var(--leaf)':'var(--coral)';return `<rect x="${X}" y="${170-h}" width="40" height="${h}" rx="8" fill="${fill}" ${x.e==='Low'?'stroke="var(--ink)" stroke-dasharray="4 3"':''}/><text x="${X+20}" y="${164-h}" text-anchor="middle">${x.n}</text><text x="${X+20}" y="190" text-anchor="middle">${x.d}</text><text x="${X+20}" y="208" text-anchor="middle" style="font-weight:600">${x.e[0]}</text>`}).join('')}</svg><p class="mut" style="font-size:.875rem;margin:8px 0 0">Bars show tasks completed. L = Low, O = Okay, G = Great energy. Low-energy bars have a dashed outline.</p></div>${subjectCard()}${workloadSection()}${achievementSection()}${focusCard}`},
 plan:()=>{const ed=S._ed,ib='class="b o plan-task-btn"';
 
+
 const hasActiveFilters =
   taskFilters.search.trim() !== '' ||
   taskFilters.subject !== 'all' ||
@@ -1457,13 +1531,21 @@ const hasActiveFilters =
 const subjects = [...new Set(S.tasks.map(t => t.s).filter(Boolean))].sort();
 
 const filteredTasks = filterAndSortTasks(S.tasks, taskFilters);
+ feat/estimated-vs-actual-time
+const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${actualTimeField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px"><span data-summary="${i}" style="flex:1;min-width:180px">${planSummary(t)}</span><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></li>`;
+
 const row=(t,i)=>ed===t.id?`<li><form data-a="save" data-v="${esc(t.id)}" data-occurrence="${occurrenceKey(t) || ''}" class="task-editor"><label class="f" for="e1">Task</label><input id="e1" name="t" type="text" value="${esc(t.t)}" required><label class="f" for="e2">Subject</label><input id="e2" name="s" type="text" value="${esc(t.s)}"><label class="f" for="e3">Minutes (5 to 180)</label><input id="e3" name="m" type="text" inputmode="numeric" value="${esc(t.m||25)}"><label class="f" for="e4">Tiny first step (shown on Low days)</label><input id="e4" name="tiny" type="text" value="${esc(t.tiny)}">${priorityFields(t)}${noteField(t)}${repeatFields(t)}<div class="row" style="margin-top:8px"><button class="b" type="submit">Save</button><button class="b o" type="button" data-a="cx">Cancel</button></div></form></li>`:`<li class="plan-task-item"><span class="plan-task-summary" data-summary="${i}">${planSummary(t)}</span><div class="row plan-task-actions"><button ${ib} id="u${esc(t.id)}" data-a="up" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} up" ${!hasActiveFilters && i > 0 ? '' : 'disabled'}>↑</button><button ${ib} id="n${esc(t.id)}" data-a="dn" data-v="${esc(t.id)}" aria-label="Move ${esc(t.t)} down" ${!hasActiveFilters && i < S.tasks.length - 1 ? '' : 'disabled'}>↓</button><button ${ib} id="ed${esc(t.id)}" data-a="ed" data-v="${esc(t.id)}" aria-label="Edit ${esc(t.t)}">Edit</button><button ${ib} id="x${esc(t.id)}" data-a="del" data-v="${esc(t.id)}" aria-label="Delete ${esc(t.t)}${t.recurrence?' and stop repeats':''}">Delete${t.recurrence?' and stop repeats':''}</button></div></li>`;
+
 return `<div style="max-width:760px;margin:auto"><h1>My tasks</h1><p class="mut" style="font-size:1.25rem">Add, edit and reorder your own tasks. Today recommends 2 tasks on Low days and 4 on Okay days. Reordering here keeps your own list separate.</p>
 <form class="card single-task" data-a="single">
   <h2>Add a task</h2>
   <div class="row">
     <label>Task   <input id="single-title"name="t" type="text" required aria-describedby="new-error"><span id="new-error" class="field-err" role="alert"></span></label>
     <label>Subject (optional)<input name="s" type="text"></label>
+  </div>
+    <div class="row">
+    <label>Estimated minutes (5 to 180)<input name="m" type="text" inputmode="numeric" value="25"></label>
+    <label>Actual minutes (optional)<input name="actualM" type="text" inputmode="numeric" placeholder="e.g. 30" style="min-width: 120px;"></label>
   </div>
   ${priorityFields()}
   ${repeatFields()}
@@ -1837,7 +1919,11 @@ else if(a==='fresh'){
   save();
   location.hash='#/onboard';
 }
+ feat/estimated-vs-actual-time
+
+
  feature/study-pattern-prediction
+
 
 
 

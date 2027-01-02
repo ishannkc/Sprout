@@ -31,6 +31,7 @@ export function parseTasks(text, idFactory = () => Date.now()) {
       m: Math.min(180, Math.max(5, parseInt(parts[1], 10) || 25)),
       tiny: parts[2] || 'Start with just 10 minutes: ' + title,
       done: false,
+      
     };
   }).filter(Boolean);
 }
@@ -52,6 +53,9 @@ export function deleteTask(tasks, id) {
   return tasks.filter(task => task.id != id);
 }
 
+export function updateTaskActualTime(tasks, id, actualM) {
+  return tasks.map(task => task.id == id ?{...task, actualM } : task);
+}
 const PRIORITY_ORDER = {
   high: 0,
   medium: 1,
