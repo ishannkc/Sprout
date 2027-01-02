@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getStorageError, loadState, saveState, STORAGE_KEY } from '../src/storage.js';
+import {
+  createMemoryStorage,
+  getBrowserStorage,
+  getStorageError,
+  loadState,
+  resolveStorage,
+  saveState,
+  STORAGE_KEY,
+} from '../src/storage.js';
 const defaults = {
   set: { theme: 'auto', size: 16 },
   energy: null, tasks: [],
@@ -59,6 +67,59 @@ describe('localStorage persistence', () => {
     };
     expect(loadState(broken, defaults)).toEqual(defaults);
     expect(saveState(broken, defaults)).toBe(false);
+
+    const onError = vi.fn();
+    expect(loadState(null, defaults, STORAGE_KEY, onError)).toEqual(defaults);
+    expect(saveState(null, defaults, STORAGE_KEY, onError)).toBe(false);
+    expect(onError).toHaveBeenNthCalledWith(1, 'unavailable');
+    expect(onError).toHaveBeenNthCalledWith(2, 'unavailable');
+  });
+
+  it('provides an in-memory storage fallback with standard Storage methods', () => {
+    const mem = createMemoryStorage();
+    expect(mem.length).toBe(0);
+    expect(mem.getItem('missing')).toBeNull();
+    mem.setItem('a', '1');
+    mem.setItem('b', '2');
+    expect(mem.length).toBe(2);
+    expect(mem.key(0)).toBe('a');
+    expect(mem.getItem('a')).toBe('1');
+    mem.removeItem('a');
+    expect(mem.getItem('a')).toBeNull();
+    expect(mem.length).toBe(1);
+    mem.clear();
+    expect(mem.length).toBe(0);
+  });
+
+  it('returns null from getBrowserStorage and falls back to memory when access throws SecurityError', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    try {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get() {
+          throw Object.assign(new Error('Access denied'), { name: 'SecurityError' });
+        },
+      });
+      expect(getBrowserStorage()).toBeNull();
+      const resolved = resolveStorage();
+      expect(resolved.fallback).toBe(true);
+      expect(saveState(resolved.storage, { ...defaults, energy: 'great' })).toBe(true);
+      expect(loadState(resolved.storage, defaults).energy).toBe('great');
+
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: {
+          getItem() {
+            throw Object.assign(new Error('Blocked'), { name: 'SecurityError' });
+          },
+          setItem() {},
+        },
+      });
+      expect(getBrowserStorage()).toBeNull();
+      expect(resolveStorage().fallback).toBe(true);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    }
   });
 });
 
