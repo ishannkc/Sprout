@@ -29,10 +29,11 @@ let uiState = {
   view: 'month',
   anchor: null,
   selected: null,
+  lastToday: null,
 };
 
 export function resetCalendarViewState() {
-  uiState = { view: 'month', anchor: null, selected: null };
+  uiState = { view: 'month', anchor: null, selected: null, lastToday: null };
 }
 
 function getWeeklyAssignments(state, today) {
@@ -90,6 +91,11 @@ export function mountCalendar(root, state, today, {
   say,
   onToggle,
 }) {
+  if (uiState.lastToday && uiState.lastToday !== today) {
+    if (uiState.anchor === uiState.lastToday) uiState.anchor = today;
+    if (uiState.selected === uiState.lastToday) uiState.selected = today;
+  }
+  uiState.lastToday = today;
   if (!calendar(uiState.anchor)) uiState.anchor = today;
   if (!calendar(uiState.selected)) uiState.selected = today;
 
